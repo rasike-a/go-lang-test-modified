@@ -6,8 +6,11 @@
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize components
     const analyzeForm = document.getElementById('analyzeForm');
+    const batchForm = document.getElementById('batchForm');
     const urlInput = document.getElementById('url');
+    const urlsInput = document.getElementById('urls');
     const submitBtn = document.getElementById('submitBtn');
+    const batchSubmitBtn = document.getElementById('batchSubmitBtn');
     const resultsDiv = document.getElementById('results');
     
     // Initialize the results renderer
@@ -54,6 +57,56 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Batch form submission handler
+    batchForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const urls = urlsInput.value
+            .split('\n')
+            .map(url => url.trim())
+            .filter(url => url.length > 0);
+        
+        if (urls.length === 0) {
+            resultsRenderer.renderError('Please enter at least one URL');
+            return;
+        }
+        
+        if (urls.length > 10) {
+            resultsRenderer.renderError('Maximum 10 URLs allowed per batch');
+            return;
+        }
+        
+        // Add loading state to button
+        setBatchButtonLoading(true);
+        
+        // Show results container with loading state
+        resultsRenderer.show();
+        resultsRenderer.renderLoading();
+        
+        try {
+            const response = await fetch('/analyze-batch', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ urls: urls })
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const data = await response.json();
+            resultsRenderer.renderBatchResults(data);
+        } catch (error) {
+            console.error('Batch analysis error:', error);
+            resultsRenderer.renderError(`Error: Failed to analyze URLs. ${error.message}`);
+        } finally {
+            // Reset button state
+            setBatchButtonLoading(false);
+        }
+    });
+
     /**
      * Set button loading state using data attributes
      */
@@ -73,6 +126,24 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     /**
+     * Set batch button loading state using data attributes
+     */
+    function setBatchButtonLoading(loading) {
+        const loadingText = batchSubmitBtn.dataset.loadingText || 'Analyzing...';
+        const defaultText = batchSubmitBtn.dataset.defaultText || 'Analyze All URLs';
+        
+        if (loading) {
+            batchSubmitBtn.disabled = true;
+            batchSubmitBtn.classList.add('btn-loading');
+            batchSubmitBtn.textContent = loadingText;
+        } else {
+            batchSubmitBtn.disabled = false;
+            batchSubmitBtn.classList.remove('btn-loading');
+            batchSubmitBtn.textContent = defaultText;
+        }
+    }
+
+    /**
      * Add interactive enhancements
      */
     urlInput.addEventListener('focus', function() {
@@ -80,6 +151,14 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     urlInput.addEventListener('blur', function() {
+        this.parentElement.classList.remove('focused');
+    });
+
+    urlsInput.addEventListener('focus', function() {
+        this.parentElement.classList.add('focused');
+    });
+
+    urlsInput.addEventListener('blur', function() {
         this.parentElement.classList.remove('focused');
     });
 

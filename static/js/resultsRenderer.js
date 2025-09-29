@@ -15,7 +15,9 @@ class ResultsRenderer {
             results: document.getElementById('resultsTemplate'),
             headings: document.getElementById('headingsTemplate'),
             loading: document.getElementById('loadingTemplate'),
-            error: document.getElementById('errorTemplate')
+            error: document.getElementById('errorTemplate'),
+            batchResults: document.getElementById('batchResultsTemplate'),
+            batchResultItem: document.getElementById('batchResultItemTemplate')
         };
     }
     
@@ -166,5 +168,87 @@ class ResultsRenderer {
      */
     hide() {
         this.container.style.display = 'none';
+    }
+    
+    /**
+     * Render batch analysis results
+     */
+    renderBatchResults(data) {
+        this.container.innerHTML = '';
+        const clone = this.templates.batchResults.content.cloneNode(true);
+        
+        // Populate summary
+        const summary = data.summary;
+        clone.querySelector('[data-field="total"]').textContent = summary.total;
+        clone.querySelector('[data-field="successful"]').textContent = summary.successful;
+        clone.querySelector('[data-field="failed"]').textContent = summary.failed;
+        
+        // Render individual results
+        const resultsContainer = clone.querySelector('[data-field="results"]');
+        data.results.forEach((result, index) => {
+            const resultItem = this.createBatchResultItem(result, index + 1);
+            resultsContainer.appendChild(resultItem);
+        });
+        
+        this.container.appendChild(clone);
+        this.container.dataset.state = 'batch-success';
+    }
+    
+    /**
+     * Create a single batch result item
+     */
+    createBatchResultItem(result, index) {
+        const clone = this.templates.batchResultItem.content.cloneNode(true);
+        
+        // Set URL
+        clone.querySelector('[data-field="url"]').textContent = result.url;
+        
+        // Set status
+        const statusElement = clone.querySelector('[data-field="status"]');
+        if (result.error) {
+            statusElement.textContent = 'Failed';
+            statusElement.className = 'batch-result-status error';
+        } else {
+            statusElement.textContent = 'Success';
+            statusElement.className = 'batch-result-status success';
+        }
+        
+        // Set content
+        const contentElement = clone.querySelector('[data-field="content"]');
+        if (result.error) {
+            contentElement.innerHTML = `
+                <div class="error-details">
+                    <strong>Error:</strong> ${result.error.message || 'Unknown error'}<br>
+                    <strong>Code:</strong> ${result.error.code || 'N/A'}
+                </div>
+            `;
+        } else {
+            contentElement.innerHTML = `
+                <div class="result-summary">
+                    <div class="summary-row">
+                        <span class="label">HTML Version:</span>
+                        <span class="value">${result.html_version || 'Unknown'}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="label">Page Title:</span>
+                        <span class="value">${result.page_title || 'No title'}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="label">Headings:</span>
+                        <span class="value">${Object.keys(result.heading_counts || {}).length} levels</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="label">Links:</span>
+                        <span class="value">${result.internal_links || 0} internal, ${result.external_links || 0} external</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="label">Login Form:</span>
+                        <span class="value">${result.has_login_form ? 'Yes' : 'No'}</span>
+                    </div>
+                </div>
+            `;
+        }
+        
+        return clone;
     }
 }

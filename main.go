@@ -40,6 +40,8 @@ func main() {
 				server.IndexHandler(w, r)
 			case "/analyze":
 				server.AnalyzeHandler(w, r)
+			case "/analyze-batch":
+				server.AnalyzeBatchHandler(w, r)
 			case "/metrics":
 				handleMetrics(w, r, server)
 			case "/health":
